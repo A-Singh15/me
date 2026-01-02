@@ -63,24 +63,27 @@ function MarkdownText({ content }: { content: string }) {
   return (
     <div className="space-y-2">
       {lines.map((line, i) => {
+        // Use a composite key to be more stable than just index
+        const key = `${i}-${line.substring(0, 8)}`;
+
         // Headers
         if (line.startsWith("### ")) {
           return (
-            <h3 key={i} className="font-semibold text-foreground text-lg">
+            <h3 key={key} className="font-semibold text-foreground text-lg">
               {line.slice(4)}
             </h3>
           );
         }
         if (line.startsWith("## ")) {
           return (
-            <h2 key={i} className="font-bold text-foreground text-xl">
+            <h2 key={key} className="font-bold text-foreground text-xl">
               {line.slice(3)}
             </h2>
           );
         }
         if (line.startsWith("# ")) {
           return (
-            <h1 key={i} className="font-bold text-2xl text-foreground">
+            <h1 key={key} className="font-bold text-2xl text-foreground">
               {line.slice(2)}
             </h1>
           );
@@ -89,7 +92,7 @@ function MarkdownText({ content }: { content: string }) {
         // Bullet points
         if (line.startsWith("- ") || line.startsWith("* ")) {
           return (
-            <li key={i} className="ml-4 list-disc text-foreground">
+            <li key={key} className="ml-4 list-disc text-foreground">
               <InlineMarkdown text={line.slice(2)} />
             </li>
           );
@@ -99,7 +102,7 @@ function MarkdownText({ content }: { content: string }) {
         const numberedMatch = line.match(/^(\d+)\.\s/);
         if (numberedMatch) {
           return (
-            <li key={i} className="ml-4 list-decimal text-foreground">
+            <li key={key} className="ml-4 list-decimal text-foreground">
               <InlineMarkdown text={line.slice(numberedMatch[0].length)} />
             </li>
           );
@@ -107,12 +110,12 @@ function MarkdownText({ content }: { content: string }) {
 
         // Empty lines
         if (!line.trim()) {
-          return <div key={i} className="h-2" />;
+          return <div key={key} className="h-2" />;
         }
 
         // Regular paragraph
         return (
-          <p key={i} className="text-foreground leading-relaxed">
+          <p key={key} className="text-foreground leading-relaxed">
             <InlineMarkdown text={line} />
           </p>
         );
@@ -133,7 +136,7 @@ function InlineMarkdown({ text }: { text: string }) {
     const boldMatch = remaining.match(/^\*\*(.+?)\*\*/);
     if (boldMatch) {
       parts.push(
-        <strong key={key++} className="font-semibold">
+        <strong key={`bold-${key++}`} className="font-semibold">
           {boldMatch[1]}
         </strong>,
       );
@@ -144,7 +147,7 @@ function InlineMarkdown({ text }: { text: string }) {
     // Italic *text*
     const italicMatch = remaining.match(/^\*(.+?)\*/);
     if (italicMatch) {
-      parts.push(<em key={key++}>{italicMatch[1]}</em>);
+      parts.push(<em key={`em-${key++}`}>{italicMatch[1]}</em>);
       remaining = remaining.slice(italicMatch[0].length);
       continue;
     }
@@ -154,7 +157,7 @@ function InlineMarkdown({ text }: { text: string }) {
     if (codeMatch) {
       parts.push(
         <code
-          key={key++}
+          key={`code-${key++}`}
           className="rounded bg-muted px-1.5 py-0.5 font-mono text-sm"
         >
           {codeMatch[1]}
@@ -169,7 +172,7 @@ function InlineMarkdown({ text }: { text: string }) {
     if (linkMatch) {
       parts.push(
         <a
-          key={key++}
+          key={`link-${key++}`}
           href={linkMatch[2]}
           target="_blank"
           rel="noopener noreferrer"
@@ -213,9 +216,10 @@ export function MessageRenderer({
   return (
     <div className={className}>
       {segments.map((segment, index) => {
+        const key = `${index}-${segment.type}-${segment.content.substring(0, 10)}`;
         if (segment.type === "code") {
           return (
-            <div key={index} className="my-4">
+            <div key={key} className="my-4">
               <CodeBlock
                 code={segment.content}
                 language={segment.language || "typescript"}
@@ -226,7 +230,7 @@ export function MessageRenderer({
         }
 
         return (
-          <div key={index} className="my-2">
+          <div key={key} className="my-2">
             <MarkdownText content={segment.content} />
           </div>
         );

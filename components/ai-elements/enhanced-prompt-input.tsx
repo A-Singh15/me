@@ -242,6 +242,7 @@ export const EnhancedPromptInputTextarea = forwardRef<
           className,
         )}
         name="message"
+        aria-label="Prompt input"
         onChange={(e) => {
           onChange?.(e);
         }}
@@ -326,6 +327,7 @@ export const EnhancedPromptInputSubmit = ({
         type="submit"
         variant={variant}
         disabled={disabled}
+        aria-label={isLoading ? "Generating..." : "Send message"}
         {...props}
       >
         {showShimmer && !disabled && (

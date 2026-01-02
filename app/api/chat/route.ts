@@ -207,8 +207,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(
       {
-        error: "Failed to process request",
-        details: error instanceof Error ? error.message : "Unknown error",
+        error: "An unexpected error occurred while processing your request.",
+        code: "INTERNAL_SERVER_ERROR",
       },
       { status: 500 },
     );
