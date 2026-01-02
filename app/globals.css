@@ -124,3 +124,284 @@
 button {
   cursor: pointer;
 }
+
+/* ===========================================
+   AERO UI SHADER & ANIMATION STYLES
+   =========================================== */
+
+/* Glass morphism effect */
+.glass {
+  background: oklch(1 0 0 / 5%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid oklch(1 0 0 / 10%);
+}
+
+.dark .glass {
+  background: oklch(0 0 0 / 30%);
+  border: 1px solid oklch(1 0 0 / 10%);
+}
+
+/* Glow effects */
+.glow-cyan {
+  box-shadow:
+    0 0 20px oklch(0.7 0.15 200 / 30%),
+    0 0 40px oklch(0.7 0.15 200 / 20%),
+    0 0 60px oklch(0.7 0.15 200 / 10%);
+}
+
+.glow-purple {
+  box-shadow:
+    0 0 20px oklch(0.6 0.2 280 / 30%),
+    0 0 40px oklch(0.6 0.2 280 / 20%),
+    0 0 60px oklch(0.6 0.2 280 / 10%);
+}
+
+.glow-orange {
+  box-shadow:
+    0 0 20px oklch(0.7 0.18 50 / 30%),
+    0 0 40px oklch(0.7 0.18 50 / 20%),
+    0 0 60px oklch(0.7 0.18 50 / 10%);
+}
+
+/* Text glow effect */
+.text-glow {
+  text-shadow:
+    0 0 10px currentColor,
+    0 0 20px currentColor,
+    0 0 30px currentColor;
+}
+
+/* Animated gradient border */
+@property --gradient-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.animated-border {
+  position: relative;
+  background: var(--background);
+  border-radius: var(--radius);
+}
+
+.animated-border::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: calc(var(--radius) + 2px);
+  background: conic-gradient(
+    from var(--gradient-angle),
+    oklch(0.7 0.15 200),
+    oklch(0.6 0.2 280),
+    oklch(0.7 0.18 50),
+    oklch(0.7 0.15 200)
+  );
+  z-index: -1;
+  animation: gradient-spin 4s linear infinite;
+}
+
+@keyframes gradient-spin {
+  to {
+    --gradient-angle: 360deg;
+  }
+}
+
+/* Shimmer effect for loading states */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    oklch(1 0 0 / 10%) 50%,
+    transparent 100%
+  );
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+/* Pulse animation for loading dots */
+@keyframes pulse-glow {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+.pulse-glow {
+  animation: pulse-glow 1.5s ease-in-out infinite;
+}
+
+/* Focus ring with glow */
+.focus-glow:focus,
+.focus-glow:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 4px oklch(0.7 0.15 200 / 50%),
+    0 0 20px oklch(0.7 0.15 200 / 30%);
+}
+
+/* Smooth transitions for interactive elements */
+.interactive-hover {
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.interactive-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px oklch(0 0 0 / 15%);
+}
+
+.dark .interactive-hover:hover {
+  box-shadow: 0 8px 30px oklch(0 0 0 / 40%);
+}
+
+/* Floating animation */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* Gradient text animation */
+@keyframes gradient-text {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animated-gradient-text {
+  background: linear-gradient(
+    90deg,
+    oklch(0.7 0.15 200),
+    oklch(0.6 0.2 280),
+    oklch(0.7 0.18 50),
+    oklch(0.7 0.15 200)
+  );
+  background-size: 300% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-text 4s ease infinite;
+}
+
+/* Subtle noise texture overlay */
+.noise-overlay {
+  position: relative;
+}
+
+.noise-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+  opacity: 0.03;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Markdown/Prose styling with aero theme */
+.prose {
+  @apply text-foreground;
+}
+
+.prose pre {
+  @apply bg-muted rounded-lg overflow-x-auto;
+}
+
+.prose code {
+  @apply text-sm;
+}
+
+.prose pre code {
+  @apply bg-transparent p-0;
+}
+
+.prose p {
+  @apply mb-4;
+}
+
+.prose ul,
+.prose ol {
+  @apply mb-4 ml-6;
+}
+
+.prose li {
+  @apply mb-2;
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  @apply font-bold mb-2 mt-4;
+}
+
+.prose h1 {
+  @apply text-2xl;
+}
+
+.prose h2 {
+  @apply text-xl;
+}
+
+.prose h3 {
+  @apply text-lg;
+}
+
+.prose a {
+  @apply text-cyan-500 hover:text-cyan-400 underline;
+}
+
+.prose blockquote {
+  @apply border-l-4 border-muted-foreground pl-4 italic text-muted-foreground;
+}
+
+.prose table {
+  @apply w-full border-collapse mb-4;
+}
+
+.prose th,
+.prose td {
+  @apply border border-border px-4 py-2;
+}
+
+.prose th {
+  @apply bg-muted font-semibold;
+}

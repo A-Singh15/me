@@ -1,18 +1,17 @@
+import { auth } from "@clerk/nextjs/server";
 import { type NextRequest, NextResponse } from "next/server";
-import { createClient } from "v0-sdk";
-import { auth } from "@/app/(auth)/auth";
-import { getChatOwnership } from "@/lib/db/queries";
-
-const v0 = createClient(
-  process.env.V0_API_URL ? { baseUrl: process.env.V0_API_URL } : {},
-);
+import {
+  getChatMessages,
+  getChatOwnership,
+  getLatestCodeMessage,
+} from "@/lib/db/queries";
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ chatId: string }> },
 ) {
   try {
-    const session = await auth();
+    const { userId } = await auth();
     const { chatId } = await params;
 
     if (!chatId) {
@@ -22,19 +21,38 @@ export async function GET(
       );
     }
 
-    if (session?.user?.id) {
-      const ownership = await getChatOwnership({ v0ChatId: chatId });
+    // Check ownership if user is logged in
+    if (userId) {
+      const ownership = await getChatOwnership({ chatId });
 
       if (!ownership) {
         return NextResponse.json({ error: "Chat not found" }, { status: 404 });
       }
 
-      if (ownership.user_id !== session.user.id) {
+      if (ownership.userId !== userId) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }
 
-    const chatDetails = await v0.chats.getById({ chatId });
+    const messages = await getChatMessages(chatId);
+    const latestCode = await getLatestCodeMessage(chatId);
+
+    if (messages.length === 0) {
+      return NextResponse.json({ error: "Chat not found" }, { status: 404 });
+    }
+
+    const chatDetails = {
+      id: chatId,
+      messages: messages.map((m) => ({
+        id: m.id,
+        role: m.role,
+        content: m.content,
+        code: m.code,
+      })),
+      demo: latestCode?.code ? "" : "", // Preview URL would be generated from code
+      createdAt: messages[0]?.createdAt,
+      updatedAt: messages[messages.length - 1]?.createdAt,
+    };
 
     return NextResponse.json(chatDetails);
   } catch (error) {

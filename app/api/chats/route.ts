@@ -1,32 +1,37 @@
+import { auth } from "@clerk/nextjs/server";
 import { type NextRequest, NextResponse } from "next/server";
-import { createClient } from "v0-sdk";
-import { auth } from "@/app/(auth)/auth";
-import { getChatIdsByUserId } from "@/lib/db/queries";
-
-const v0 = createClient(
-  process.env.V0_API_URL ? { baseUrl: process.env.V0_API_URL } : {},
-);
+import { getChatIdsByUserId, getChatMessages } from "@/lib/db/queries";
 
 export async function GET(_request: NextRequest) {
   try {
-    const session = await auth();
+    const { userId } = await auth();
 
-    if (!session?.user?.id) {
+    if (!userId) {
       return NextResponse.json({ data: [] });
     }
 
-    const userChatIds = await getChatIdsByUserId({ userId: session.user.id });
+    const chatIds = await getChatIdsByUserId({ userId });
+    const userChats = await Promise.all(
+      chatIds.map(async (chatId) => {
+        const messages = await getChatMessages(chatId);
+        const firstMessage = messages.find((m) => m.role === "user");
 
-    if (userChatIds.length === 0) {
-      return NextResponse.json({ data: [] });
-    }
+        return {
+          id: chatId,
+          name: firstMessage?.content?.slice(0, 50) || "Untitled",
+          createdAt:
+            messages[0]?.createdAt?.toISOString() || new Date().toISOString(),
+          updatedAt:
+            messages[messages.length - 1]?.createdAt?.toISOString() ||
+            new Date().toISOString(),
+        };
+      }),
+    );
 
-    const allChats = await v0.chats.find();
-
-    const userChats =
-      allChats.data?.filter((chat) => userChatIds.includes(chat.id)) || [];
-
-    return NextResponse.json({ data: userChats });
+    return NextResponse.json({
+      object: "list",
+      data: userChats,
+    });
   } catch (error) {
     console.error("Chats fetch error:", error);
 

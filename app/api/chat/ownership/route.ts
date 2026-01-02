@@ -1,6 +1,6 @@
+import { auth } from "@clerk/nextjs/server";
 import { type NextRequest, NextResponse } from "next/server";
-import { auth } from "@/app/(auth)/auth";
-import { createAnonymousChatLog, createChatOwnership } from "@/lib/db/queries";
+import { createChatOwnership } from "@/lib/db/queries";
 
 function getClientIP(request: NextRequest): string {
   const forwarded = request.headers.get("x-forwarded-for");
@@ -19,7 +19,7 @@ function getClientIP(request: NextRequest): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await auth();
+    const { userId } = await auth();
     const { chatId } = await request.json();
 
     if (!chatId) {
@@ -29,18 +29,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (session?.user?.id) {
-      await createChatOwnership({
-        v0ChatId: chatId,
-        userId: session.user.id,
-      });
-    } else {
-      const clientIP = getClientIP(request);
-      await createAnonymousChatLog({
-        ipAddress: clientIP,
-        v0ChatId: chatId,
-      });
-    }
+    const clientIP = getClientIP(request);
+    await createChatOwnership({
+      chatId,
+      userId: userId || null,
+      ipAddress: userId ? null : clientIP,
+    });
 
     return NextResponse.json({ success: true });
   } catch (error) {

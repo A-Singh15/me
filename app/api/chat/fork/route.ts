@@ -1,12 +1,15 @@
+import { auth } from "@clerk/nextjs/server";
+import { nanoid } from "nanoid";
 import { type NextRequest, NextResponse } from "next/server";
-import { createClient } from "v0-sdk";
-
-const v0 = createClient(
-  process.env.V0_API_URL ? { baseUrl: process.env.V0_API_URL } : {},
-);
+import {
+  createChatOwnership,
+  getChatMessages,
+  saveChatMessage,
+} from "@/lib/db/queries";
 
 export async function POST(request: NextRequest) {
   try {
+    const { userId } = await auth();
     const { chatId } = await request.json();
 
     if (!chatId) {
@@ -16,12 +19,44 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const forkedChat = await v0.chats.fork({
-      chatId,
-      privacy: "private",
-    });
+    // Get original chat messages
+    const originalMessages = await getChatMessages(chatId);
 
-    return NextResponse.json(forkedChat);
+    if (originalMessages.length === 0) {
+      return NextResponse.json(
+        { error: "Original chat not found" },
+        { status: 404 },
+      );
+    }
+
+    // Create new chat ID
+    const newChatId = nanoid();
+
+    // Copy all messages to new chat
+    for (const msg of originalMessages) {
+      await saveChatMessage({
+        chatId: newChatId,
+        role: msg.role,
+        content: msg.content,
+        code: msg.code || undefined,
+        userId: userId || null,
+      });
+    }
+
+    // Create ownership for new chat
+    if (userId) {
+      await createChatOwnership({
+        chatId: newChatId,
+        userId,
+        ipAddress: null,
+      });
+    }
+
+    return NextResponse.json({
+      id: newChatId,
+      object: "chat",
+      forkedFrom: chatId,
+    });
   } catch (error) {
     console.error("Error forking chat:", error);
     return NextResponse.json({ error: "Failed to fork chat" }, { status: 500 });

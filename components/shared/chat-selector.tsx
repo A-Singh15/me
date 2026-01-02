@@ -1,5 +1,6 @@
 "use client";
 
+import { useUser } from "@clerk/nextjs";
 import {
   Copy,
   Edit2,
@@ -13,7 +14,6 @@ import {
   Users,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,7 +91,7 @@ const getPrivacyDisplayName = (privacy: string) => {
 export function ChatSelector() {
   const router = useRouter();
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { user, isLoaded } = useUser();
   const [chats, setChats] = useState<Chat[]>([]);
   const [_isLoading, setIsLoading] = useState(false);
   const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
@@ -114,7 +114,7 @@ export function ChatSelector() {
 
   // Fetch user's chats
   useEffect(() => {
-    if (!session?.user?.id) {
+    if (!(isLoaded && user?.id)) {
       return;
     }
 
@@ -134,7 +134,7 @@ export function ChatSelector() {
     };
 
     fetchChats();
-  }, [session?.user?.id]);
+  }, [isLoaded, user?.id]);
 
   const handleValueChange = (chatId: string) => {
     router.push(`/chats/${chatId}`);
@@ -277,7 +277,7 @@ export function ChatSelector() {
   };
 
   // Don't show if user is not authenticated
-  if (!session?.user?.id) {
+  if (!(isLoaded && user?.id)) {
     return null;
   }
 

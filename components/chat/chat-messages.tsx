@@ -1,59 +1,32 @@
-import { type MessageBinaryFormat, StreamingMessage } from "@v0-sdk/react";
-import { useEffect, useRef } from "react";
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Conversation,
   ConversationContent,
 } from "@/components/ai-elements/conversation";
-import { Loader } from "@/components/ai-elements/loader";
 import { Message } from "@/components/ai-elements/message";
 import { MessageRenderer } from "@/components/message-renderer";
-import { sharedComponents } from "@/components/shared-components";
+import { BouncingDotsLoader } from "@/components/ui/shader-effects";
 
 interface ChatMessage {
   type: "user" | "assistant";
-  content: string | MessageBinaryFormat;
+  content: string;
   isStreaming?: boolean;
   stream?: ReadableStream<Uint8Array> | null;
-}
-
-interface Chat {
-  id: string;
-  demo?: string;
-  url?: string;
 }
 
 interface ChatMessagesProps {
   chatHistory: ChatMessage[];
   isLoading: boolean;
-  currentChat: Chat | null;
-  onStreamingComplete: (finalContent: string | MessageBinaryFormat) => void;
-  onChatData: (chatData: { id: string; demo?: string; url?: string }) => void;
-  onStreamingStarted?: () => void;
 }
 
-export function ChatMessages({
-  chatHistory,
-  isLoading,
-  onStreamingComplete,
-  onChatData,
-  onStreamingStarted,
-}: Omit<ChatMessagesProps, "currentChat">) {
-  const streamingStartedRef = useRef(false);
-
-  // Reset the streaming started flag when a new message starts loading
-  useEffect(() => {
-    if (isLoading) {
-      streamingStartedRef.current = false;
-    }
-  }, [isLoading]);
-
+export function ChatMessages({ chatHistory, isLoading }: ChatMessagesProps) {
   if (chatHistory.length === 0) {
     return (
       <Conversation>
         <ConversationContent>
-          <div>
-            {/* Empty conversation - messages will appear here when they load */}
-          </div>
+          <div />
         </ConversationContent>
       </Conversation>
     );
@@ -62,40 +35,51 @@ export function ChatMessages({
   return (
     <Conversation>
       <ConversationContent>
-        {chatHistory.map((msg, index) => (
-          <Message from={msg.type} key={`message-${index}-${msg.type}`}>
-            {msg.isStreaming && msg.stream ? (
-              <StreamingMessage
-                stream={msg.stream}
-                messageId={`msg-${index}`}
-                role={msg.type}
-                onComplete={onStreamingComplete}
-                onChatData={onChatData}
-                onChunk={(_chunk) => {
-                  // Hide external loader once we start receiving content (only once)
-                  if (onStreamingStarted && !streamingStartedRef.current) {
-                    streamingStartedRef.current = true;
-                    onStreamingStarted();
-                  }
-                }}
-                onError={(error) => console.error("Streaming error:", error)}
-                components={sharedComponents}
-                showLoadingIndicator={false}
-              />
-            ) : (
-              <MessageRenderer
-                content={msg.content}
-                role={msg.type}
-                messageId={`msg-${index}`}
-              />
-            )}
-          </Message>
-        ))}
-        {isLoading && (
-          <div className="flex justify-center py-4">
-            <Loader size={16} className="text-gray-500 dark:text-gray-400" />
-          </div>
-        )}
+        <AnimatePresence mode="popLayout">
+          {chatHistory.map((msg, index) => (
+            <motion.div
+              key={`message-${index}-${msg.type}`}
+              initial={{ opacity: 0, y: 20, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              transition={{
+                duration: 0.3,
+                type: "spring",
+                stiffness: 200,
+                damping: 20,
+              }}
+            >
+              <Message from={msg.type}>
+                <MessageRenderer
+                  content={msg.content}
+                  role={msg.type}
+                  messageId={`msg-${index}`}
+                  isStreaming={msg.isStreaming}
+                />
+              </Message>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {/* Enhanced loading indicator with bouncing dots */}
+        <AnimatePresence>
+          {isLoading && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.2 }}
+              className="flex justify-start py-4"
+            >
+              <div className="flex items-center gap-2 rounded-2xl border border-border bg-muted/50 px-4 py-3 dark:border-zinc-700 dark:bg-zinc-800/50">
+                <BouncingDotsLoader dotSize={8} color="oklch(0.7 0.15 200)" />
+                <span className="ml-1 text-muted-foreground text-sm">
+                  Thinking...
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </ConversationContent>
     </Conversation>
   );

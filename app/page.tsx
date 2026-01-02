@@ -1,5 +1,5 @@
 import { EnvSetup } from "@/components/env-setup";
-import { HomeClient } from "@/components/home/home-client";
+import { EnhancedHomeClient } from "@/components/home/enhanced-home-client";
 import { checkRequiredEnvVars, hasEnvVars } from "@/lib/env-check";
 
 export default function Home() {
@@ -11,5 +11,5 @@ export default function Home() {
     return <EnvSetup missingVars={missingVars} />;
   }
 
-  return <HomeClient />;
+  return <EnhancedHomeClient />;
 }

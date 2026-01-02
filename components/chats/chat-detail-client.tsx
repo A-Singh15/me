@@ -11,6 +11,7 @@ import { ChatMessages } from "@/components/chat/chat-messages";
 import { PreviewPanel } from "@/components/chat/preview-panel";
 import { AppHeader } from "@/components/shared/app-header";
 import { ResizableLayout } from "@/components/shared/resizable-layout";
+import { StreamingHandler } from "@/components/streaming-handler";
 import { useChat } from "@/hooks/use-chat";
 import { useEventListener } from "@/hooks/use-event-listner";
 import { cn } from "@/lib/utils";
@@ -31,31 +32,42 @@ export function ChatDetailClient() {
     setIsLoading,
     chatHistory,
     isLoadingChat,
+    selectedModel,
+    setSelectedModel,
     handleSendMessage,
     handleStreamingComplete,
-    handleChatData,
   } = useChat(chatId);
 
-  // Wrapper function to handle attachments
+  // Get active stream for the streaming handler
+  const activeStream = chatHistory.find(
+    (msg) => msg.isStreaming && msg.stream,
+  )?.stream;
+
+  // Handle streaming text updates
+  const handleStreamText = (_text: string) => {
+    // This is handled by updating chatHistory in the parent
+  };
+
+  // Handle preview updates
+  const handlePreview = (_url: string, _code: string) => {
+    // Update current chat demo URL via SWR mutation
+  };
+
   const handleSubmitWithAttachments = (
     e: React.FormEvent<HTMLFormElement>,
     attachmentUrls?: Array<{ url: string }>,
   ) => {
-    // Clear sessionStorage immediately upon submission
     clearPromptFromStorage();
-    // Clear attachments after sending
     setAttachments([]);
     return handleSendMessage(e, attachmentUrls);
   };
 
-  // Handle fullscreen keyboard shortcuts
   useEventListener<Window, "keydown">("keydown", (event) => {
     if (event.key === "Escape" && isFullscreen) {
       setIsFullscreen(false);
     }
   });
 
-  // Auto-focus the textarea on page load
   useEffect(() => {
     if (textareaRef.current && !isLoadingChat) {
       textareaRef.current.focus();
@@ -75,13 +87,7 @@ export function ChatDetailClient() {
         className="h-[calc(100vh-64px)]"
         leftPanel={
           <>
-            <ChatMessages
-              chatHistory={chatHistory}
-              isLoading={isLoading}
-              onStreamingComplete={handleStreamingComplete}
-              onChatData={handleChatData}
-              onStreamingStarted={() => setIsLoading(false)}
-            />
+            <ChatMessages chatHistory={chatHistory} isLoading={isLoading} />
 
             <ChatInput
               message={message}
@@ -92,6 +98,8 @@ export function ChatDetailClient() {
               attachments={attachments}
               onAttachmentsChange={setAttachments}
               textareaRef={textareaRef}
+              selectedModel={selectedModel}
+              onModelChange={setSelectedModel}
             />
           </>
         }
@@ -105,6 +113,20 @@ export function ChatDetailClient() {
           />
         }
       />
+
+      {/* Stream handler */}
+      {activeStream && (
+        <StreamingHandler
+          stream={activeStream}
+          onText={handleStreamText}
+          onPreview={handlePreview}
+          onComplete={handleStreamingComplete}
+          onError={(error) => {
+            console.error("Streaming error:", error);
+            setIsLoading(false);
+          }}
+        />
+      )}
     </div>
   );
 }

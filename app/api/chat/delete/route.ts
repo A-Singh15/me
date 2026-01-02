@@ -1,12 +1,10 @@
+import { auth } from "@clerk/nextjs/server";
 import { type NextRequest, NextResponse } from "next/server";
-import { createClient } from "v0-sdk";
-
-const v0 = createClient(
-  process.env.V0_API_URL ? { baseUrl: process.env.V0_API_URL } : {},
-);
+import { deleteChat, getChatOwnership } from "@/lib/db/queries";
 
 export async function POST(request: NextRequest) {
   try {
+    const { userId } = await auth();
     const { chatId } = await request.json();
 
     if (!chatId) {
@@ -16,9 +14,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await v0.chats.delete({
-      chatId,
-    });
+    // Verify ownership if user is logged in
+    if (userId) {
+      const ownership = await getChatOwnership({ chatId });
+
+      if (!ownership) {
+        return NextResponse.json({ error: "Chat not found" }, { status: 404 });
+      }
+
+      if (ownership.userId !== userId) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
+
+    const result = await deleteChat(chatId);
 
     return NextResponse.json(result);
   } catch (error) {

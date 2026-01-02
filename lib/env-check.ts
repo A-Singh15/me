@@ -8,21 +8,27 @@ export interface MissingEnvVar {
 export function checkRequiredEnvVars(): MissingEnvVar[] {
   const requiredVars: MissingEnvVar[] = [
     {
-      name: "V0_API_KEY",
-      description: "Your v0 API key for generating apps",
-      example: "v0_sk_...",
+      name: "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+      description: "Clerk publishable key for authentication",
+      example: "pk_test_...",
       required: true,
     },
     {
-      name: "AUTH_SECRET",
-      description: "Secret key for NextAuth.js authentication",
-      example: "your-secret-key-here",
+      name: "CLERK_SECRET_KEY",
+      description: "Clerk secret key for authentication",
+      example: "sk_test_...",
       required: true,
     },
     {
-      name: "POSTGRES_URL",
-      description: "PostgreSQL database connection string",
-      example: "", // No example - user needs to provide their own
+      name: "POSTGRES_PRISMA_URL",
+      description: "PostgreSQL database connection string for Prisma",
+      example: "postgres://...",
+      required: true,
+    },
+    {
+      name: "NVIDIA_API_KEY",
+      description: "PrimetymeAI (NVIDIA NIM) API key",
+      example: "nvapi-...",
       required: true,
     },
   ];
@@ -39,8 +45,10 @@ export function hasAllRequiredEnvVars(): boolean {
   return checkRequiredEnvVars().length === 0;
 }
 
+// Check if we have the essential env vars to run the app
 export const hasEnvVars = !!(
-  process.env.V0_API_KEY &&
-  process.env.AUTH_SECRET &&
-  process.env.POSTGRES_URL
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY &&
+  process.env.CLERK_SECRET_KEY &&
+  (process.env.POSTGRES_PRISMA_URL || process.env.DATABASE_URL) &&
+  (process.env.NVIDIA_API_KEY || process.env.GROQ_API_KEY)
 );

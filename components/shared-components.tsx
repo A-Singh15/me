@@ -1,11 +1,5 @@
-import {
-  CodeBlock,
-  type CodeProjectPartProps,
-  MathPart,
-  type TaskSectionProps,
-  type ThinkingSectionProps,
-} from "@v0-sdk/react";
 import React from "react";
+import { CodeBlock } from "@/components/ai-elements/code-block";
 import {
   Reasoning,
   ReasoningContent,
@@ -24,7 +18,41 @@ import {
 import { cn } from "@/lib/utils";
 import type { TaskPart, TaskPartChangedFile } from "@/types/chat";
 
-// Wrapper component to adapt AI Elements Reasoning to @v0-sdk/react ThinkingSection
+// Type definitions for components (no longer from v0-sdk)
+export interface ThinkingSectionProps {
+  title?: string;
+  duration?: number;
+  thought?: string;
+  collapsed?: boolean;
+  onCollapse?: () => void;
+  children?: React.ReactNode;
+  brainIcon?: React.ReactNode;
+  chevronRightIcon?: React.ReactNode;
+  chevronDownIcon?: React.ReactNode;
+  iconRenderer?: (icon: string) => React.ReactNode;
+}
+
+export interface TaskSectionProps {
+  title?: string;
+  type?: string;
+  parts?: Array<string | TaskPart>;
+  collapsed?: boolean;
+  onCollapse?: () => void;
+  children?: React.ReactNode;
+}
+
+export interface CodeProjectPartProps {
+  title?: string;
+  filename?: string;
+  code?: string;
+  language?: string;
+  collapsed?: boolean;
+  className?: string;
+  children?: React.ReactNode;
+  iconRenderer?: (icon: string) => React.ReactNode;
+}
+
+// Wrapper component for Reasoning/Thinking sections
 export const ThinkingSectionWrapper = ({
   title,
   duration,
@@ -32,10 +60,6 @@ export const ThinkingSectionWrapper = ({
   collapsed,
   onCollapse,
   children,
-  brainIcon,
-  chevronRightIcon,
-  chevronDownIcon,
-  iconRenderer,
   ...props
 }: ThinkingSectionProps) => {
   return (
@@ -56,7 +80,7 @@ export const ThinkingSectionWrapper = ({
   );
 };
 
-// Wrapper component to adapt AI Elements Task to @v0-sdk/react TaskSection
+// Wrapper component for Task sections
 export const TaskSectionWrapper = ({
   title,
   type,
@@ -102,7 +126,7 @@ export const TaskSectionWrapper = ({
   );
 };
 
-// Wrapper component to adapt AI Elements styling to @v0-sdk/react CodeProjectPart
+// Wrapper component for Code Project parts
 export const CodeProjectPartWrapper = ({
   title,
   filename,
@@ -111,7 +135,6 @@ export const CodeProjectPartWrapper = ({
   collapsed,
   className,
   children,
-  iconRenderer,
   ...props
 }: CodeProjectPartProps) => {
   const [isCollapsed, setIsCollapsed] = React.useState(collapsed ?? true);
@@ -189,6 +212,9 @@ export const CodeProjectPartWrapper = ({
                   </span>
                 </div>
               </div>
+              {code && (
+                <CodeBlock code={code} language={language || "typescript"} />
+              )}
             </div>
           )}
         </div>
@@ -197,9 +223,7 @@ export const CodeProjectPartWrapper = ({
   );
 };
 
-// Shared components object that can be used by both StreamingMessage and MessageRenderer
-// Custom TaskSection that handles code projects properly
-// Extended type for streaming data that may include additional task properties
+// Extended type for streaming data
 type ExtendedTaskSectionProps = TaskSectionProps & {
   taskNameComplete?: string;
   taskNameActive?: string;
@@ -227,7 +251,6 @@ const CustomTaskSectionWrapper = (props: ExtendedTaskSectionProps) => {
           language="typescript"
           collapsed={false}
         >
-          {/* Show all files in the project */}
           {codeProjectPart.changedFiles &&
             codeProjectPart.changedFiles.length > 0 && (
               <div className="p-4">
@@ -278,7 +301,6 @@ const CustomTaskSectionWrapper = (props: ExtendedTaskSectionProps) => {
 
   // Handle other potential new task types
   if (props.type?.startsWith("task-") && props.type.endsWith("-v1")) {
-    // Extract a readable title from the task type
     const taskName = props.type
       .replace("task-", "")
       .replace("-v1", "")
@@ -299,19 +321,27 @@ const CustomTaskSectionWrapper = (props: ExtendedTaskSectionProps) => {
     );
   }
 
-  // Otherwise, use the regular task wrapper
   return <TaskSectionWrapper {...props} />;
 };
 
+// Simple MathPart component (placeholder)
+export const MathPart = ({ children }: { children: React.ReactNode }) => {
+  return (
+    <div className="my-4 rounded-lg bg-gray-100 p-4 font-mono text-sm dark:bg-gray-800">
+      {children}
+    </div>
+  );
+};
+
+// Shared components object for styling
 export const sharedComponents = {
-  // AI Elements components for structured content
   ThinkingSection: ThinkingSectionWrapper,
   TaskSection: CustomTaskSectionWrapper,
   CodeProjectPart: CodeProjectPartWrapper,
   CodeBlock,
   MathPart,
 
-  // Styled HTML elements for the v0 clone theme
+  // Styled HTML elements
   p: {
     className: "mb-4 text-gray-700 dark:text-gray-200 leading-relaxed",
   },

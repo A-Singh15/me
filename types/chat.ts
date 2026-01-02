@@ -1,5 +1,3 @@
-import type { MessageBinaryFormat } from "@v0-sdk/react";
-
 /**
  * Task part types for structured task content in shared-components
  */
@@ -45,19 +43,18 @@ export interface ChatMessageData {
   id: string;
   role: "user" | "assistant";
   content: string;
-  experimental_content?: MessageBinaryFormat;
+  code?: string;
 }
 
 export interface ChatMessage {
   type: "user" | "assistant";
-  content: string | MessageBinaryFormat;
+  content: string;
   isStreaming?: boolean;
   stream?: ReadableStream<Uint8Array> | null;
 }
 
 export interface ChatData {
   id?: string;
-  webUrl?: string;
   url?: string;
   object?: string;
 }

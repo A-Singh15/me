@@ -1,107 +1,44 @@
 import "server-only";
 
-import { and, count, desc, eq, gte } from "drizzle-orm";
-import { generateUUID } from "../utils";
-import db from "./connection";
-import {
-  anonymous_chat_logs,
-  chat_ownerships,
-  type User,
-  users,
-} from "./schema";
-import { generateHashedPassword } from "./utils";
+import type { ChatMessage, ChatOwnership } from "@prisma/client";
+import { db } from "./db";
 
-/**
- * Gets the database instance, throwing if not initialized.
- * @throws Error if POSTGRES_URL is not set
- */
-function getDb() {
-  if (!db) {
-    throw new Error("Database not initialized. Ensure POSTGRES_URL is set.");
-  }
-
-  return db;
-}
-
-/** Retrieves a user by email address. */
-export async function getUser(email: string): Promise<User[]> {
-  try {
-    return await getDb().select().from(users).where(eq(users.email, email));
-  } catch (error) {
-    console.error("Failed to get user from database");
-    throw error;
-  }
-}
-
-/** Creates a new user with email and password. */
-export async function createUser(
-  email: string,
-  password: string,
-): Promise<User[]> {
-  try {
-    const hashedPassword = generateHashedPassword(password);
-    return await getDb()
-      .insert(users)
-      .values({
-        email,
-        password: hashedPassword,
-      })
-      .returning();
-  } catch (error) {
-    console.error("Failed to create user in database");
-    throw error;
-  }
-}
-
-/** Creates a guest user with auto-generated credentials. */
-export async function createGuestUser(): Promise<User[]> {
-  try {
-    const guestId = generateUUID();
-    const guestEmail = `guest-${guestId}@example.com`;
-
-    return await getDb()
-      .insert(users)
-      .values({
-        email: guestEmail,
-        password: null,
-      })
-      .returning();
-  } catch (error) {
-    console.error("Failed to create guest user in database");
-    throw error;
-  }
-}
-
-/** Creates a mapping between a v0 chat ID and a user ID. */
+/** Creates a mapping between a chat ID and a user ID (or IP for anonymous). */
 export async function createChatOwnership({
-  v0ChatId,
+  chatId,
   userId,
+  ipAddress,
 }: {
-  v0ChatId: string;
-  userId: string;
+  chatId: string;
+  userId?: string | null;
+  ipAddress?: string | null;
 }) {
   try {
-    return await getDb()
-      .insert(chat_ownerships)
-      .values({
-        v0_chat_id: v0ChatId,
-        user_id: userId,
-      })
-      .onConflictDoNothing({ target: chat_ownerships.v0_chat_id });
+    return await db.chatOwnership.upsert({
+      where: { chatId },
+      update: {},
+      create: {
+        chatId,
+        userId: userId || null,
+        ipAddress: ipAddress || null,
+      },
+    });
   } catch (error) {
     console.error("Failed to create chat ownership in database");
     throw error;
   }
 }
 
-/** Gets the ownership record for a v0 chat ID. */
-export async function getChatOwnership({ v0ChatId }: { v0ChatId: string }) {
+/** Gets the ownership record for a chat ID. */
+export async function getChatOwnership({
+  chatId,
+}: {
+  chatId: string;
+}): Promise<ChatOwnership | null> {
   try {
-    const [ownership] = await getDb()
-      .select()
-      .from(chat_ownerships)
-      .where(eq(chat_ownerships.v0_chat_id, v0ChatId));
-    return ownership;
+    return await db.chatOwnership.findUnique({
+      where: { chatId },
+    });
   } catch (error) {
     console.error("Failed to get chat ownership from database");
     throw error;
@@ -115,25 +52,25 @@ export async function getChatIdsByUserId({
   userId: string;
 }): Promise<string[]> {
   try {
-    const ownerships = await getDb()
-      .select({ v0ChatId: chat_ownerships.v0_chat_id })
-      .from(chat_ownerships)
-      .where(eq(chat_ownerships.user_id, userId))
-      .orderBy(desc(chat_ownerships.created_at));
+    const ownerships = await db.chatOwnership.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      select: { chatId: true },
+    });
 
-    return ownerships.map((o: { v0ChatId: string }) => o.v0ChatId);
+    return ownerships.map((o) => o.chatId);
   } catch (error) {
     console.error("Failed to get chat IDs by user from database");
     throw error;
   }
 }
 
-/** Deletes the ownership record for a v0 chat ID. */
-export async function deleteChatOwnership({ v0ChatId }: { v0ChatId: string }) {
+/** Deletes the ownership record for a chat ID. */
+export async function deleteChatOwnership({ chatId }: { chatId: string }) {
   try {
-    return await getDb()
-      .delete(chat_ownerships)
-      .where(eq(chat_ownerships.v0_chat_id, v0ChatId));
+    return await db.chatOwnership.delete({
+      where: { chatId },
+    });
   } catch (error) {
     console.error("Failed to delete chat ownership from database");
     throw error;
@@ -154,17 +91,14 @@ export async function getChatCountByUserId({
   try {
     const hoursAgo = new Date(Date.now() - differenceInHours * 60 * 60 * 1000);
 
-    const [stats] = await getDb()
-      .select({ count: count(chat_ownerships.id) })
-      .from(chat_ownerships)
-      .where(
-        and(
-          eq(chat_ownerships.user_id, userId),
-          gte(chat_ownerships.created_at, hoursAgo),
-        ),
-      );
-
-    return stats?.count || 0;
+    return await db.chatOwnership.count({
+      where: {
+        userId,
+        createdAt: {
+          gte: hoursAgo,
+        },
+      },
+    });
   } catch (error) {
     console.error("Failed to get chat count by user from database");
     throw error;
@@ -185,38 +119,104 @@ export async function getChatCountByIP({
   try {
     const hoursAgo = new Date(Date.now() - differenceInHours * 60 * 60 * 1000);
 
-    const [stats] = await getDb()
-      .select({ count: count(anonymous_chat_logs.id) })
-      .from(anonymous_chat_logs)
-      .where(
-        and(
-          eq(anonymous_chat_logs.ip_address, ipAddress),
-          gte(anonymous_chat_logs.created_at, hoursAgo),
-        ),
-      );
-
-    return stats?.count || 0;
+    return await db.chatOwnership.count({
+      where: {
+        ipAddress,
+        createdAt: {
+          gte: hoursAgo,
+        },
+      },
+    });
   } catch (error) {
     console.error("Failed to get chat count by IP from database");
     throw error;
   }
 }
 
-/** Logs an anonymous chat creation for rate limiting purposes. */
-export async function createAnonymousChatLog({
-  ipAddress,
-  v0ChatId,
+/** Saves a chat message to the database. */
+export async function saveChatMessage({
+  chatId,
+  role,
+  content,
+  code,
+  userId,
 }: {
-  ipAddress: string;
-  v0ChatId: string;
+  chatId: string;
+  role: string;
+  content: string;
+  code?: string;
+  userId?: string | null;
 }) {
   try {
-    return await getDb().insert(anonymous_chat_logs).values({
-      ip_address: ipAddress,
-      v0_chat_id: v0ChatId,
+    return await db.chatMessage.create({
+      data: {
+        chatId,
+        role,
+        content,
+        code: code || null,
+        userId: userId || null,
+      },
     });
   } catch (error) {
-    console.error("Failed to create anonymous chat log in database");
+    console.error("Failed to save chat message to database");
+    throw error;
+  }
+}
+
+/** Gets all messages for a chat, ordered by creation date. */
+export async function getChatMessages(chatId: string): Promise<ChatMessage[]> {
+  try {
+    return await db.chatMessage.findMany({
+      where: { chatId },
+      orderBy: { createdAt: "asc" },
+    });
+  } catch (error) {
+    console.error("Failed to get chat messages from database");
+    throw error;
+  }
+}
+
+/** Gets the latest message with code for a chat (for preview). */
+export async function getLatestCodeMessage(
+  chatId: string,
+): Promise<ChatMessage | null> {
+  try {
+    return await db.chatMessage.findFirst({
+      where: {
+        chatId,
+        role: "assistant",
+        code: {
+          not: null,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+  } catch (error) {
+    console.error("Failed to get latest code message from database");
+    throw error;
+  }
+}
+
+/** Deletes all messages for a chat. */
+export async function deleteChatMessages(chatId: string) {
+  try {
+    return await db.chatMessage.deleteMany({
+      where: { chatId },
+    });
+  } catch (error) {
+    console.error("Failed to delete chat messages from database");
+    throw error;
+  }
+}
+
+/** Deletes a chat (messages and ownership). */
+export async function deleteChat(chatId: string) {
+  try {
+    await deleteChatMessages(chatId);
+    await deleteChatOwnership({ chatId });
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to delete chat from database");
     throw error;
   }
 }
